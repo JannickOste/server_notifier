@@ -8,7 +8,7 @@ Type=simple
 User=root
 EnvironmentFile=/etc/notifier/.env
 WorkingDirectory=/opt/notifier
-ExecStart=/opt/notifier/.venv/bin/python /opt/notifier/app/app.py
+ExecStart=/opt/notifier/.venv/bin/python -m app.app
 Restart=always
 RestartSec=5
 

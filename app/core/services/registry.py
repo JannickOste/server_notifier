@@ -1,8 +1,8 @@
 
-from typing import Optional, Dict 
+from typing import Optional, Dict
 
+from app.core.services.base import ServiceBase 
 
-from app.core.services.base import ServiceBase
 
 
 class ServiceRegistry:
