@@ -1,4 +1,3 @@
-
 from typing import List, Optional
 
 from app.core.messages.message import Message
@@ -6,11 +5,14 @@ from app.core.messages.message import Message
 
 class MessageStore:
     messages: List[Message] = []
-    
+
     @staticmethod
-    def queue(message: Message):
+    def queue(message: Message) -> None:
         MessageStore.messages.append(message)
-        
+
     @staticmethod
     def dequeue() -> Optional[Message]:
-        return MessageStore.messages.pop()
+        if not MessageStore.messages:
+            return None
+
+        return MessageStore.messages.pop(0)

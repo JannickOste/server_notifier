@@ -7,6 +7,7 @@ from app.core.services.manager import ServiceManager
 from app.core.services.registry import ServiceRegistry
 from app.core.config.environment import Environment
 from app.monitor.monitor import Monitor
+from app.messaging.messaging import MessagingService
 
 
 logger = logging.getLogger(__name__)
@@ -22,7 +23,8 @@ async def main():
         force=True,
     )
 
-    ServiceRegistry.register_service("monitor", Monitor())
+    ServiceRegistry.register_service("monitoring", Monitor())
+    ServiceRegistry.register_service("messaging", MessagingService())
 
     service_manager = ServiceManager()
 
