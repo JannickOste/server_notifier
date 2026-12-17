@@ -61,6 +61,28 @@ The installer (`install.sh`) automatically copies `service/notifier.env.example`
 5. Copy the target channel ID (enable Developer Mode in Discord, right-click the channel → Copy Channel ID).
 6. Edit `/etc/notifier/.env` and set `DISCORD_BOT_TOKEN` and `DISCORD_CHANNEL_ID`.
 
+## Message Flow
+
+### Message storage
+
+Messages are held in an in-memory queue (`MessageStore`) shared between services:
+
+- **`queue(message)`** — Appends a `Message` (with `message_type` and `html` fields) to the queue.
+- **`dequeue()`** — Pops and returns the oldest message, or `None` if the queue is empty.
+
+Monitors (e.g. `SSHMonitor`) detect events in the journal and call `MessageStore.queue(Message(...))` to enqueue a formatted HTML message.
+
+### Message dispatching
+
+`MessagingService` is responsible for delivering queued messages to chat platforms:
+
+1. On start, it discovers all message dispatcher classes (e.g. `DiscordMessageDispatcher`) via `MessageDispatcherDiscover` and calls `initialize()` on each.
+2. It then runs a dispatch loop that calls `MessageStore.dequeue()` every 5 seconds.
+3. Each dequeued message is dispatched to every initialized dispatcher.
+4. Dispatchers convert the HTML payload to platform-specific formatting and send it (e.g. `DiscordMessageDispatcher` sends via the Discord REST API).
+
+This decouples event detection (monitors) from message delivery (dispatchers), allowing new monitors and messaging platforms to be added independently.
+
 ## Installation
 
 The project includes an `install.sh` script that handles the full setup:
