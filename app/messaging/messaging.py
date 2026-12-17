@@ -3,7 +3,7 @@ import logging
 from app.core.services.base import ServiceBase
 from app.core.messages.message_store import MessageStore
 from app.messaging.models.dispatchers.discord_message_dispatcher import DiscordMessageDispatcher
-from app.messaging.discovery.message_dispatcher_discovery import MessageDispatcherDiscover
+from app.messaging.discovery.message_dispatcher_discovery import MessageDispatcherDiscovery
 
 class MessagingService(ServiceBase):
     
@@ -15,7 +15,7 @@ class MessagingService(ServiceBase):
         self.name = "Messaging"
     
     async def __initialize(self):
-        dispatcher_classes = MessageDispatcherDiscover.fetch_all()
+        dispatcher_classes = MessageDispatcherDiscovery.fetch_all()
         for dispatch_class in dispatcher_classes:
             try:
                 dispatcher = dispatch_class()

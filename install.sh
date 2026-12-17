@@ -41,9 +41,9 @@ sudo cp -r ./app ${EXEC_DIR}
 
 
 # Create virtual environment and install dependencies
-echo "[3/${STEPS}] Creating application environment"
-echo "Creating virtual environment in ${EXEC_DIR}/.venv"
-python3 -m venv ${EXEC_DIR}/.venv
+# echo "[3/${STEPS}] Creating application environment"
+# echo "Creating virtual environment in ${EXEC_DIR}/.venv"
+# python3 -m venv ${EXEC_DIR}/.venv
 
 
 # Install dependencies

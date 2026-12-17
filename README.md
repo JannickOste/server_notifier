@@ -76,7 +76,7 @@ Monitors (e.g. `SSHMonitor`) detect events in the journal and call `MessageStore
 
 `MessagingService` is responsible for delivering queued messages to chat platforms:
 
-1. On start, it discovers all message dispatcher classes (e.g. `DiscordMessageDispatcher`) via `MessageDispatcherDiscover` and calls `initialize()` on each.
+1. On start, it discovers all message dispatcher classes (e.g. `DiscordMessageDispatcher`) via `MessageDispatcherDiscovery` and calls `initialize()` on each.
 2. It then runs a dispatch loop that calls `MessageStore.dequeue()` every 5 seconds.
 3. Each dequeued message is dispatched to every initialized dispatcher.
 4. Dispatchers convert the HTML payload to platform-specific formatting and send it (e.g. `DiscordMessageDispatcher` sends via the Discord REST API).
@@ -183,7 +183,7 @@ The uninstaller stops and disables the systemd service, removes the unit file, d
 1. Create a class that inherits from `MessageDispatcherBase` (`app/messaging/models/base/message_dispatcher_base.py`).
 2. Implement `initialize()` and `dispatch(htmlPayload)`.
 3. Place it in `app/messaging/models/dispatchers/`.
-4. The `MessageDispatcherDiscover` class will automatically discover it via `pkgutil` at runtime.
+4. The `MessageDispatcherDiscovery` class will automatically discover it via `pkgutil` at runtime.
 
 ### Adding a new monitor
 
