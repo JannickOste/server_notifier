@@ -2,25 +2,49 @@ import asyncio
 import logging
 from app.core.services.base import ServiceBase
 from app.core.messages.message_store import MessageStore
+from app.messaging.models.dispatchers.discord_message_dispatcher import DiscordMessageDispatcher
+from app.messaging.discovery.message_dispatcher_discovery import MessageDispatcherDiscover
 
 class MessagingService(ServiceBase):
     
     thread = None
     logger = logging.getLogger(__name__)
+    dispatchers = []
     
     def __init__(self):
         self.name = "Messaging"
+    
+    async def __initialize(self):
+        dispatcher_classes = MessageDispatcherDiscover.fetch_items()
+        for dispatch_class in dispatcher_classes:
+            try:
+                dispatcher = dispatch_class()
+                await dispatcher.initialize()
+                
+                self.dispatchers.append(dispatcher)
+            except Exception as e:
+                self.logger.error("Failed to load dispatcher %s: %s", dispatch_class.__name__, e)
         
     async def __dispatch_loop(self):
         while True: 
             message = MessageStore.dequeue()
             if message:
-                print(message)
-                
+                for dispatcher in self.dispatchers:
+                    try:
+                        await dispatcher.dispatch(message.html)
+                    except Exception as e:
+                        self.logger.error("An error occured when attempting to dispatch message: %s", e)
+                        
             await asyncio.sleep(5)
 
     async def start(self):
-        self.thread = asyncio.create_task(self.__dispatch_loop())
+        await self.__initialize()
+        if not self.dispatchers:
+            raise ValueError("No message dispatchers found")
+        
+        self.thread = asyncio.create_task(
+            self.__dispatch_loop()
+        )
     
     async def stop(self):
         if self.thread:
