@@ -81,6 +81,6 @@ sudo install -m 644 \
     "${SERVICE_FILE}"
 
 sudo systemctl daemon-reload
-sudo systemctl enable "${SERVICE_NAME}"
+sudo systemctl enable --now "${SERVICE_NAME}"
 
 echo "Installation completed."
