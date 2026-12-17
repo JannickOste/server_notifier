@@ -8,6 +8,8 @@ import sys
 from app.core.services.manager import ServiceManager
 from app.core.services.registry import ServiceRegistry
 from app.core.config.environment import Environment
+from app.monitor.monitor import Monitor
+
 
 
 logger = logging.getLogger(Environment.service_name)
@@ -25,6 +27,8 @@ async def main():
         handlers=[logging.StreamHandler(sys.stdout)],
         force=True,
     )
+    
+    ServiceRegistry.register_service("monitor", Monitor())
     
     logger.info("Starting services...")
     try:
