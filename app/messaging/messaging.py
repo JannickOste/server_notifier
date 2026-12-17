@@ -15,7 +15,7 @@ class MessagingService(ServiceBase):
         self.name = "Messaging"
     
     async def __initialize(self):
-        dispatcher_classes = MessageDispatcherDiscover.fetch_items()
+        dispatcher_classes = MessageDispatcherDiscover.fetch_all()
         for dispatch_class in dispatcher_classes:
             try:
                 dispatcher = dispatch_class()
