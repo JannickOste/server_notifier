@@ -37,7 +37,6 @@ class Monitor(ServiceBase):
         return available_monitors
 
     async def start(self):
-        self.logger.info("Starting monitor service")
         monitors = await self.__fetch_available_monitors()
 
         for monitor in monitors:

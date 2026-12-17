@@ -28,6 +28,7 @@ class ServiceManager:
                 continue
 
             try:
+                logger.info("Starting service '%s'.", name)
                 await service.start()
                 self._started_services.append((name, service))
                 logger.info("Service '%s' started successfully.", name)
