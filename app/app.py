@@ -3,8 +3,8 @@ import asyncio
 import logging
 import sys
 
-from app.core.services.manager import ServiceManager
-from app.core.services.registry import ServiceRegistry
+from app.core.managers.module_manager import ModuleManager
+from app.core.services.registry import ModuleRegistry
 from app.core.config.environment import Environment
 from app.monitor.monitor import Monitor
 from app.messaging.messaging import MessagingService
@@ -23,10 +23,10 @@ async def main():
         force=True,
     )
 
-    ServiceRegistry.register_service("monitoring", Monitor())
-    ServiceRegistry.register_service("messaging", MessagingService())
+    ModuleRegistry.register("monitoring", Monitor())
+    ModuleRegistry.register("messaging", MessagingService())
 
-    service_manager = ServiceManager()
+    service_manager = ModuleManager()
 
     logger.info("Starting services...")
 

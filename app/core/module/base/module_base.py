@@ -3,7 +3,7 @@ from abc import abstractmethod
 
 
 
-class ServiceBase:
+class ModuleBase:
     def __init__(self, name):
         self.name = name
 

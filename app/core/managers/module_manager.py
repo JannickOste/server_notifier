@@ -2,19 +2,19 @@
 import logging
 from typing import List, Tuple
 
-from app.core.services.base import ServiceBase
-from app.core.services.registry import ServiceRegistry
+from app.core.module.base.module_base import ModuleBase
+from app.core.services.registry import ModuleRegistry
 
 
 logger = logging.getLogger(__name__)
 
 
-class ServiceManager:
+class ModuleManager:
     def __init__(self) -> None:
-        self._started_services: List[Tuple[str, ServiceBase]] = []
+        self._started_services: List[Tuple[str, ModuleBase]] = []
     
     async def start_all_services(self) -> None:
-        services = ServiceRegistry.get_all_services()
+        services = ModuleRegistry.get_all()
 
         if not services:
             logger.warning("No services registered.")

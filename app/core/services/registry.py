@@ -1,21 +1,21 @@
 
 from typing import Optional, Dict
 
-from app.core.services.base import ServiceBase 
+from app.core.module.base.module_base import ModuleBase 
 
 
 
-class ServiceRegistry:
-    services: Dict[str, ServiceBase] = {}
+class ModuleRegistry:
+    services: Dict[str, ModuleBase] = {}
     
     @staticmethod
-    def register_service(name, service: ServiceBase):
-        ServiceRegistry.services[name] = service
+    def register(name, service: ModuleBase):
+        ModuleRegistry.services[name] = service
 
     @staticmethod
-    def get_service(name: str) -> Optional[ServiceBase]:
-        return ServiceRegistry.services.get(name)  
+    def get(name: str) -> Optional[ModuleBase]:
+        return ModuleRegistry.services.get(name)  
 
     @staticmethod
-    def get_all_services() -> Dict[str, ServiceBase]:
-        return { **ServiceRegistry.services }
+    def get_all() -> Dict[str, ModuleBase]:
+        return { **ModuleRegistry.services }

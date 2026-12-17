@@ -3,11 +3,11 @@ import asyncio
 import logging
 from typing import List, Type
 
-from app.core.services.base import ServiceBase
+from app.core.module.base.module_base import ModuleBase
 from app.monitor.discovery.monitor_discovery import MonitorDiscovery
 from app.monitor.models.monitor.base.monitor_base import MonitorBase
 
-class Monitor(ServiceBase):
+class Monitor(ModuleBase):
 
     logger = logging.getLogger(__name__)
     monitor_tasks: List[asyncio.Task] = []
