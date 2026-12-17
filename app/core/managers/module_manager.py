@@ -3,7 +3,7 @@ import logging
 from typing import List, Tuple
 
 from app.core.module.base.module_base import ModuleBase
-from app.core.services.registry import ModuleRegistry
+from app.core.module.registry import ModuleRegistry
 
 
 logger = logging.getLogger(__name__)

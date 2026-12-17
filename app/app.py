@@ -4,7 +4,7 @@ import logging
 import sys
 
 from app.core.managers.module_manager import ModuleManager
-from app.core.services.registry import ModuleRegistry
+from app.core.module.registry import ModuleRegistry
 from app.core.config.environment import Environment
 from app.monitor.monitor import Monitor
 from app.messaging.messaging import MessagingService
