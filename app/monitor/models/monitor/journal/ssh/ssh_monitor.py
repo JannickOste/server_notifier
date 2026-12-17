@@ -1,8 +1,11 @@
 
 import asyncio
 import re
+import html
 from typing import Any, Dict
 
+from app.core.messages.message_store import MessageStore
+from app.core.messages.message import Message
 from app.monitor.models.monitor.base.journal_monitor_base import JournalMonitorBase
 
 
@@ -99,18 +102,15 @@ class SSHMonitor(JournalMonitorBase):
         key_type: str = None,
         fingerprint: str = None,
     ):
-        self.logger.info(
-            "SSH Connection Accepted: "
-            "user=%s ip=%s port=%s method=%s "
-            "protocol=%s key_type=%s fingerprint=%s",
-            username,
-            ip,
-            port,
-            method,
-            protocol,
-            key_type,
-            fingerprint,
-        )
+        MessageStore.queue(Message(
+            message_type="ssh.connection.accepted", 
+            html=(
+                "🟢 <b>SSH Connection Established</b>\n"
+                f"Method: <code>{html.escape(method)}</code>\n"
+                f"Source: <code>{html.escape(ip)}:"
+                f"{html.escape(port)}</code>"
+            )))
+                        
 
     async def __connection_closed_event(
         self,
@@ -119,14 +119,13 @@ class SSHMonitor(JournalMonitorBase):
         port: str,
         state: str = None,
     ):
-        self.logger.info(
-            "SSH Connection Closed: "
-            "user=%s ip=%s port=%s state=%s",
-            username,
-            ip,
-            port,
-            state,
-        )
+        MessageStore.queue(Message(
+            message_type="ssh.connection.closed", 
+            html=(
+                "🟢 <b>SSH Connection Established</b>\n"
+                f"User: <code>{html.escape(username)}</code>\n"
+                f"Source: <code>{html.escape(ip)}:"
+            )))
 
     async def __session_closed_event(self, username: str):
         self.logger.info(
@@ -141,11 +140,11 @@ class SSHMonitor(JournalMonitorBase):
         reason_code: str,
         reason: str,
     ):
-        self.logger.info(
-            "SSH Disconnected: "
-            "ip=%s port=%s code=%s reason=%s",
-            ip,
-            port,
-            reason_code,
-            reason,
-        )
+        MessageStore.queue(Message(
+            message_type="ssh.connection.disconnected", 
+            html=(
+                "🟢 <b>SSH Connection Established</b>\n"
+                f"IP: <code>{html.escape(ip)}</code>\n"
+                f"Reason: <code>{html.escape(reason)}:"
+            )))
+        
