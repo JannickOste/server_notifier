@@ -1,4 +1,6 @@
 from typing import Optional
+import re
+from html import unescape
 
 from app.core.config.environment import Environment
 from app.api.discord.discord_api import DiscordAPI
@@ -32,6 +34,38 @@ class DiscordMessageDispatcher(MessageDispatcherBase):
         
         self.__credentials = credentials
         self.__initialized = True
+        
+    def __format_message(self, message: str):
+        replacements = {
+            r"<\s*(b|strong)\s*>": "**",
+            r"<\s*/\s*(b|strong)\s*>": "**",
+            r"<\s*(i|em)\s*>": "*",
+            r"<\s*/\s*(i|em)\s*>": "*",
+            r"<\s*u\s*>": "__",
+            r"<\s*/\s*u\s*>": "__",
+            r"<\s*(s|strike|del)\s*>": "~~",
+            r"<\s*/\s*(s|strike|del)\s*>": "~~",
+            r"<\s*code\s*>": "`",
+            r"<\s*/\s*code\s*>": "`",
+            r"<\s*br\s*/?\s*>": "\n",
+        }
+        for pattern, replacement in replacements.items():
+            message = re.sub(
+                pattern,
+                replacement,
+                message,
+                flags=re.IGNORECASE,
+            )
+            
+        message = re.sub(
+            r"<\s*/?\s*p\s*>",
+            "\n",
+            message,
+            flags=re.IGNORECASE,
+        )
+        
+        message = re.sub(r"<[^>]+>", "", message)
+        return unescape(message).strip()
     
     async def dispatch(self, htmlPayload: str) -> None:
         if not self.__initialized:
@@ -43,5 +77,5 @@ class DiscordMessageDispatcher(MessageDispatcherBase):
         await DiscordAPI.send_message(
             token=self.__credentials.token, 
             channel_id=self.__credentials.channel, 
-            content=htmlPayload
+            content=self.__format_message(htmlPayload)
         )
