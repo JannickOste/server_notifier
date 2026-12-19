@@ -2,7 +2,6 @@ import asyncio
 import logging
 from app.core.module.base.module_base import ModuleBase
 from app.core.messages.message_store import MessageStore
-from app.messaging.models.dispatchers.discord_message_dispatcher import DiscordMessageDispatcher
 from app.messaging.discovery.message_dispatcher_discovery import MessageDispatcherDiscovery
 
 class MessagingService(ModuleBase):

@@ -11,6 +11,7 @@ from app.messaging.models.base.message_dispatcher_base import MessageDispatcherB
 
 
 class DiscordMessageDispatcher(MessageDispatcherBase):
+    type = "chat"
     __credentials: Optional[DiscordCredentials] = None
     __initialized: bool = False
     
@@ -20,7 +21,6 @@ class DiscordMessageDispatcher(MessageDispatcherBase):
             channel=env.discord_channel_id,
             token=env.discord_bot_token
         )
-        
         
         try:
             current_bot = await DiscordAPI.get_current_bot(credentials.token)
