@@ -1,18 +1,19 @@
 # notifier
 
-A systemd-backed Python service that monitors system journal events (e.g. SSH connections) and forwards notifications to messaging platforms such as Discord.
+A systemd-backed Python service that monitors system journal events (e.g. SSH connections) and forwards notifications to messaging platforms such as Discord and Telegram.
 
 ## Overview
 
-`notifier` is a lightweight Python monitoring daemon for Linux. It tails the systemd journal via `journalctl`, parses SSH authentication and session events, and dispatches formatted messages to configured chat platforms.
+`notifier` is a lightweight Python monitoring daemon for Linux. It monitors the systemd journal in real time for `sshd` syslog messages, parses SSH authentication and session events, and dispatches formatted messages to configured chat platforms (Discord and Telegram).
 
 The service runs as a `systemd` unit, is configured via `/etc/notifier/.env`, and uses only the Python standard library (no external runtime dependencies).
 
 ## Features
 
-- **Journal monitoring** — Follows `journalctl` output in real time for `sshd` syslog messages.
+- **Journal monitoring** — Follows the systemd journal in real time for `sshd` syslog messages.
 - **SSH event detection** — Detects and parses accepted connections, closed connections, session closures, and disconnect events.
 - **Discord notifications** — Sends formatted messages to a Discord channel via the Discord REST API (bot token).
+- **Telegram notifications** — Sends formatted messages to a Telegram chat via the Telegram Bot API.
 - **Extensible architecture** — Pluggable service registry, message dispatchers, and monitor loaders.
 - **systemd integration** — Installs as a system service with auto-restart and boot-time startup.
 - **Environment-driven configuration** — All settings controlled via `/etc/notifier/.env`.
@@ -28,7 +29,9 @@ new_notifier/
 ├── .gitignore
 ├── app/                    # Python application source
 │   ├── app.py              # Main entry point
-│   ├── api/discord/        # Discord API client and credentials
+│   ├── api/                # API clients
+│   │   ├── discord/        # Discord API client and credentials
+│   │   └── telegram/       # Telegram API client and credentials
 │   ├── core/               # Config, messages, services framework
 │   ├── messaging/          # Messaging service and dispatchers
 │   └── monitor/            # Monitor service and journal monitors
@@ -45,12 +48,11 @@ The installer (`install.sh`) automatically copies `service/notifier.env.example`
 
 | Variable | Description | Required | Example |
 |---|---|---|---|
-| `TELEGRAM_BOT_TOKEN` | Telegram bot token (reserved for future use) | No | `123456:ABC-DEF1234...` |
-| `TELEGRAM_CHAT_ID` | Telegram chat ID (reserved for future use) | No | `-1001234567890` |
-| `DISCORD_BOT_TOKEN` | Discord bot token | Yes (for Discord) | `MTIz...` |
-| `DISCORD_CHANNEL_ID` | Discord channel ID to send messages to | Yes (for Discord) | `123456789012345678` |
+| `TELEGRAM_BOT_TOKEN` | Telegram bot token | No (for Telegram) | `123456:ABC-DEF1234...` |
+| `TELEGRAM_CHAT_ID` | Telegram chat ID to send messages to | No (for Telegram) | `-1001234567890` |
+| `DISCORD_BOT_TOKEN` | Discord bot token | No (for Discord) | `MTIz...` |
+| `DISCORD_CHANNEL_ID` | Discord channel ID to send messages to | No (for Discord) | `123456789012345678` |
 | `LOG_LEVEL` | Logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) | No | `INFO` |
-| `SERVICE_NAME_OVERRIDE` | Override the service name in logs | No | `notifier` |
 
 ### Discord bot setup
 
@@ -60,6 +62,12 @@ The installer (`install.sh`) automatically copies `service/notifier.env.example`
 4. Enable the **Message Content Intent** in the bot settings.
 5. Copy the target channel ID (enable Developer Mode in Discord, right-click the channel → Copy Channel ID).
 6. Edit `/etc/notifier/.env` and set `DISCORD_BOT_TOKEN` and `DISCORD_CHANNEL_ID`.
+
+### Telegram bot setup
+
+1. Create a bot via [@BotFather](https://t.me/botfather) on Telegram and copy its token.
+2. Start a chat with your bot and obtain the chat ID (e.g. via `https://api.telegram.org/bot<TOKEN>/getUpdates`).
+3. Edit `/etc/notifier/.env` and set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
 
 ## Message Flow
 
@@ -74,14 +82,15 @@ Monitors (e.g. `SSHMonitor`) detect events in the journal and call `MessageStore
 
 ### Message dispatching
 
-`MessagingService` is responsible for delivering queued messages to chat platforms:
+`MessagingModule` is responsible for delivering queued messages to chat platforms:
 
-1. On start, it discovers all message dispatcher classes (e.g. `DiscordMessageDispatcher`) via `MessageDispatcherDiscovery` and calls `initialize()` on each.
+1. On start, it discovers all message dispatcher classes (e.g. `DiscordMessageDispatcher`, `TelegramMessageDispatcher`) via `MessageDispatcherDiscovery` and calls `initialize()` on each.
 2. It then runs a dispatch loop that calls `MessageStore.dequeue()` every 5 seconds.
 3. Each dequeued message is dispatched to every initialized dispatcher.
 4. Dispatchers convert the HTML payload to platform-specific formatting and send it (e.g. `DiscordMessageDispatcher` sends via the Discord REST API).
 
 This decouples event detection (monitors) from message delivery (dispatchers), allowing new monitors and messaging platforms to be added independently.
+
 
 ## Installation
 
@@ -182,7 +191,7 @@ The uninstaller stops and disables the systemd service, removes the unit file, d
 
 1. Create a class that inherits from `MessageDispatcherBase` (`app/messaging/models/base/message_dispatcher_base.py`).
 2. Implement `initialize()` and `dispatch(htmlPayload)`.
-3. Place it in `app/messaging/models/dispatchers/`.
+3. Place it in `app/messaging/dispatchers/`.
 4. The `MessageDispatcherDiscovery` class will automatically discover it via `pkgutil` at runtime.
 
 ### Adding a new monitor
@@ -198,3 +207,4 @@ The uninstaller stops and disables the systemd service, removes the unit file, d
 - Linux with `systemd` and `journalctl`
 - `sudo` access for installation
 - A Discord bot token and channel ID (for Discord notifications)
+- A Telegram bot token and chat ID (for Telegram notifications)
