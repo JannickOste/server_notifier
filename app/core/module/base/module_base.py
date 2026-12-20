@@ -1,9 +1,9 @@
 
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 
 
 
-class ModuleBase:
+class ModuleBase(ABC):
     def __init__(self, name):
         self.name = name
 
