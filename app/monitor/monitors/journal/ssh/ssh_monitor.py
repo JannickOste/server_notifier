@@ -4,6 +4,7 @@ import html
 import re
 from typing import Any, Dict, List, Optional, Pattern, Tuple
 
+from app.core.config.system import System
 from app.core.messages.message_store import MessageStore
 from app.core.messages.message import Message
 from app.monitor.models.monitor.base.journal_monitor_base import EventCallback, JournalMonitorBase
@@ -152,6 +153,7 @@ class SSHMonitor(JournalMonitorBase):
                 message_type="ssh.connection.accepted",
                 html=(
                     "🟢 <b>SSH Connection Established</b>\n"
+                    f"Hostname: <code>{html.escape(System.hostname())}</code>\n"
                     f"Method: <code>{html.escape(event.method)}</code>\n"
                     f"Source: <code>{html.escape(event.ip)}:"
                     f"{html.escape(event.port)}</code>"
@@ -170,6 +172,7 @@ class SSHMonitor(JournalMonitorBase):
                 message_type="ssh.connection.closed",
                 html=(
                     "🔴 <b>SSH Connection closed</b>\n"
+                    f"Hostname: <code>{html.escape(System.hostname())}</code>\n"
                     f"User: <code>{html.escape(event.username)}</code>\n"
                     f"Source: <code>{html.escape(event.ip)}:"
                     f"{html.escape(event.port)}</code>"
@@ -199,6 +202,7 @@ class SSHMonitor(JournalMonitorBase):
                 message_type="ssh.connection.disconnected",
                 html=(
                     "🟡 <b>SSH Connection disconnected</b>\n"
+                    f"Hostname: <code>{html.escape(System.hostname())}</code>"
                     f"IP: <code>{html.escape(event.ip)}</code>\n"
                     f"Reason: <code>{html.escape(event.reason)}</code>"
                 ),
