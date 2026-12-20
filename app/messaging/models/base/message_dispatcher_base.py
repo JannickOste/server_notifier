@@ -3,9 +3,9 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from typing import ClassVar, Literal, TypeAlias
 
-from app.core.messages.message import Message
+from app.core.messages.message import Message, MessageType
 
-MessageDispatcherType: TypeAlias = Literal["mail", "chat", "webhook"]
+MessageDispatcherType: TypeAlias = MessageType
 
 @dataclass(frozen=True)
 class MessageDispatcherBase:
