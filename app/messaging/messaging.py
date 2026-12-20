@@ -31,7 +31,7 @@ class MessagingModule(ModuleBase):
             if message:
                 for dispatcher in self.dispatchers:
                     try:
-                        await dispatcher.dispatch(message.html)
+                        await dispatcher.dispatch(message)
                     except Exception as e:
                         self.logger.error("An error occured when attempting to dispatch message: %s", e)
                         

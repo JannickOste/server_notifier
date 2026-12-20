@@ -5,6 +5,7 @@ from html import unescape
 from app.core.config.environment import Environment
 from app.api.discord.discord_api import DiscordAPI
 from app.api.discord.discord_credentials import DiscordCredentials
+from app.core.messages.message import Message
 from app.messaging.formatters.discord.discord_message_formatter import DiscordMessageFormatter
 from app.messaging.models.base.message_dispatcher_base import MessageDispatcherBase
 from app.messaging.models.base.message_formatter_base import MessageFormatterBase
@@ -45,7 +46,7 @@ class DiscordMessageDispatcher(MessageDispatcherBase):
         self.__credentials = credentials
         self.__initialized = True
     
-    async def dispatch(self, htmlPayload: str) -> None:
+    async def dispatch(self, message: Message) -> None:
         if not self.__initialized:
             raise RuntimeError(f"Instance not initialized, run: initialize() before function")
         
@@ -55,5 +56,5 @@ class DiscordMessageDispatcher(MessageDispatcherBase):
         await DiscordAPI.send_message(
             token=self.__credentials.token, 
             channel_id=self.__credentials.channel, 
-            content=self.__message_formatter.format(htmlPayload)
+            content=self.__message_formatter.format(message.html)
         )
