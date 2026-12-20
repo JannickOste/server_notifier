@@ -35,7 +35,6 @@ class Environment:
         token = os.getenv("TELEGRAM_BOT_TOKEN")
         channel = os.getenv("TELEGRAM_CHAT_ID")
 
-        print((token, channel))
         if not token or not channel:
             return None
         
