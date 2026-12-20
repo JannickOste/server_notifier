@@ -14,11 +14,11 @@ logger = logging.getLogger(__name__)
 
 
 async def main():
-    environment = Environment.load()
+    Environment.load()
 
     logging.basicConfig(
-        level=environment.log_level,
-        format=f"%(asctime)s [{environment.service_name}] [%(levelname)s] %(message)s",
+        level=Environment.log_level,
+        format=f"%(asctime)s [{Environment.service_name}] [%(levelname)s] %(message)s",
         handlers=[logging.StreamHandler(sys.stdout)],
         force=True,
     )

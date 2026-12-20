@@ -1,27 +1,53 @@
+
 import os
-from dataclasses import dataclass
 from typing import Optional
 
-@dataclass(frozen=True)
+from app.api.discord.discord_credentials import DiscordCredentials
+from app.api.telegram.telegram_credentials import TelegramCredentials
+
+
 class Environment:
+
     service_name: str = "notifier"
     log_level: str = "INFO"
 
-    telegram_bot_token: Optional[str] = None
-    telegram_chat_id: Optional[str] = None
+    discord: Optional[DiscordCredentials] = None
+    telegram: Optional[TelegramCredentials] = None
+    
+    def __init__(self) -> None:
+        raise RuntimeError("Environment instance not allowed")
 
-    discord_bot_token: Optional[str] = None
-    discord_channel_id: Optional[str] = None
+    @staticmethod
+    def __load_discord_credentials() -> Optional[DiscordCredentials]:
+        token = os.getenv("DISCORD_BOT_TOKEN")
+        channel = os.getenv("DISCORD_CHANNEL_ID")
 
-    @classmethod
-    def load(cls) -> "Environment":
-        return cls(
-            service_name=os.getenv("SERVICE_NAME_OVERRIDE", "notifier"),
-            log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
+        if not token or not channel:
+            return None
 
-            telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN"),
-            telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID"),
-
-            discord_bot_token=os.getenv("DISCORD_BOT_TOKEN"),
-            discord_channel_id=os.getenv("DISCORD_CHANNEL_ID"),
+        return DiscordCredentials(
+            channel=channel,
+            token=token,
         )
+        
+    @staticmethod
+    def __load_telegram_credentials() -> Optional[TelegramCredentials]: 
+        token = os.getenv("TELEGRAM_BOT_TOKEN")
+        channel = os.getenv("TELEGRAM_CHAT_ID")
+
+        if not token or not channel:
+            return None
+
+
+    @staticmethod
+    def load() -> None:
+        Environment.service_name = os.getenv(
+            "SERVICE_NAME_OVERRIDE", "notifier"
+        )
+
+        Environment.log_level = os.getenv(
+            "LOG_LEVEL", "INFO"
+        ).upper()
+
+        Environment.telegram = Environment.__load_telegram_credentials()
+        Environment.discord = Environment.__load_discord_credentials()
