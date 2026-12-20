@@ -122,9 +122,9 @@ class SSHMonitor(JournalMonitorBase):
         MessageStore.queue(Message(
             message_type="ssh.connection.closed", 
             html=(
-                "🟢 <b>SSH Connection Established</b>\n"
+                "🔴 <b>SSH Connection closed</b>\n"
                 f"User: <code>{html.escape(username)}</code>\n"
-                f"Source: <code>{html.escape(ip)}:"
+                f"Source: <code>{html.escape(ip)}</code>"
             )))
 
     async def __session_closed_event(self, username: str):
@@ -143,8 +143,8 @@ class SSHMonitor(JournalMonitorBase):
         MessageStore.queue(Message(
             message_type="ssh.connection.disconnected", 
             html=(
-                "🟢 <b>SSH Connection Established</b>\n"
+                "🟡 <b>SSH Connection disconnected</b>\n"
                 f"IP: <code>{html.escape(ip)}</code>\n"
-                f"Reason: <code>{html.escape(reason)}:"
+                f"Reason: <code>{html.escape(reason)}</code>"
             )))
         
