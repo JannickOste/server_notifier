@@ -2,7 +2,7 @@
 import asyncio
 import re
 import html
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from app.core.messages.message_store import MessageStore
 from app.core.messages.message import Message
@@ -72,18 +72,12 @@ class SSHMonitor(JournalMonitorBase):
         stdout, _ = await process.communicate()
         return stdout.decode().strip() == "loaded"
 
-    async def _on_event(
+    async def _on_message_event(
         self,
-        event_type: str,
-        event_data: Dict[str, Any],
-    ):
-        if event_type == "message":
-            await self.__on_message_event(
-                event_data.get("message", "")
-            )
-
-    async def __on_message_event(self, message: str):
-        self.logger.debug("SSH Message: %s", message)
+        message: str,
+        eventData: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        self._logger.debug("SSH Message: %s", message)
 
         for pattern, handler in self._message_handlers:
             match = pattern.search(message)
@@ -128,7 +122,7 @@ class SSHMonitor(JournalMonitorBase):
             )))
 
     async def __session_closed_event(self, username: str):
-        self.logger.info(
+        self._logger.info(
             "SSH Session Closed: user=%s",
             username,
         )

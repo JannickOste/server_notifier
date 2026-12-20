@@ -1,108 +1,154 @@
 
+from abc import ABC, abstractmethod
 import asyncio
 import json
 import logging
 import subprocess
-from typing import Any, Dict, Literal
+from typing import Any, Awaitable, Callable, Dict, List, Literal, Optional, Union
 
 from app.monitor.models.monitor.base.monitor_base import MonitorBase
 
+ReaderType = Literal["syslog", "systemd"]
+EventCallback = Callable[..., Awaitable[None]]
 
-class JournalMonitorBase(MonitorBase):
-    logger = logging.getLogger(__name__)
-    __reader_type: Literal["syslog", "systemd"] = "syslog"
+JourmalMonitorBaseEventType = Union[Literal["message"], str]
+JourmalMonitorBaseEventDataType = Dict[str, Any]
 
-    def __init__(self, journal_target: str, type: Literal["syslog", "systemd"]):
+class JournalMonitorBase(MonitorBase, ABC):
+    _logger: logging.Logger = logging.getLogger(__name__)
+    __process: Optional[asyncio.subprocess.Process] = None
+    __event_handlers: Dict[str, List[EventCallback]] = {}
+    
+    def __init__(
+        self,
+        journal_target: str,
+        reader_type: ReaderType,
+    ) -> None:
         super().__init__()
+
         self._journal_target = journal_target
-        self._process = None
-        self.__reader_type = type
+        self._reader_type = reader_type
+
+        self._register_event("message", self._on_message_event)
 
     async def monitor(self) -> None:
+        while True:
+            try:
+                await self.__start_reader()
+                await self.__read_lines()
+
+            except asyncio.CancelledError:
+                self._logger.info(f"Journal reader ({self.__name__}) cancelled")
+                raise
+
+            except Exception:
+                self._logger.exception(f"Journal reader ({self.__name__}) failed")
+
+            finally:
+                await self.__stop_reader()
+
+            await asyncio.sleep(5)
+
+    async def __start_reader(self) -> None:
         command = [
             "journalctl",
             "--follow",
             "--no-pager",
             "--output=json",
             "-n", "0",
-            ("-t" if self.__reader_type == "syslog" else "-u"),
+            "-t" if self._reader_type == "syslog" else "-u",
             self._journal_target,
         ]
 
-        while True:
+        self._logger.debug(
+            "Starting journal reader: %s",
+            self._journal_target,
+        )
+
+        self.__process = await asyncio.create_subprocess_exec(
+            *command,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+
+        self._logger.debug(
+            "journalctl started (PID: %s)",
+            self.__process.pid,
+        )
+
+    async def __read_lines(self) -> None:
+        if self.__process is None or self.__process.stdout is None:
+            raise RuntimeError("Journal reader is not running")
+
+        while line := await self.__process.stdout.readline():
+            await self.__process_entry(line)
+
+        returncode = await self.__process.wait()
+
+        self._logger.debug(
+            "journalctl exited with code %s",
+            returncode,
+        )
+
+    async def __process_entry(self, line: bytes) -> None:
+        try:
+            entry: Dict[str, Any] = json.loads(line)
+
+            message = entry.get("MESSAGE", "")
+
+            if isinstance(message, list):
+                message = "".join(str(part) for part in message)
+
+            await self._on_event(
+                "message",
+                {
+                    "message": message,
+                    "eventData": entry,
+                },
+            )
+
+        except json.JSONDecodeError:
+            self._logger.warning("Invalid journal JSON")
+
+        except Exception:
+            self._logger.exception("Event processing failed")
+
+    async def __stop_reader(self) -> None:
+        process = self.__process
+        self.__process = None
+
+        if process is None:
+            return
+
+        if process.returncode is None:
+            process.terminate()
+
             try:
-                self.logger.debug(
-                    "Starting journal reader: %s",
-                    self._journal_target,
-                )
+                await asyncio.wait_for(process.wait(), timeout=5)
 
-                self._process = subprocess.Popen(
-                    command,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.DEVNULL,
-                    text=True,
-                    bufsize=1,
-                )
+            except asyncio.TimeoutError:
+                process.kill()
+                await process.wait()
 
-                self.logger.debug(
-                    "journalctl started (PID: %s)",
-                    self._process.pid,
-                )
-
-                while True:
-                    line = await asyncio.to_thread(
-                        self._process.stdout.readline
-                    )
-
-                    if not line:
-                        if self._process.poll() is not None:
-                            break
-                        continue
-
-                    try:
-                        entry = json.loads(line)
-
-                        message = entry.get("MESSAGE", "")
-
-                        if isinstance(message, list):
-                            message = "".join(str(x) for x in message)
-
-                        await self._on_event("message", {
-                            "message": message,
-                        })
-
-                    except json.JSONDecodeError:
-                        self.logger.warning("Invalid journal JSON")
-
-                    except Exception:
-                        self.logger.exception("Event processing failed")
-
-                self.logger.debug(
-                    "journalctl exited with code %s",
-                    self._process.returncode,
-                )
-
-            except asyncio.CancelledError:
-                self.logger.info("Journal reader cancelled")
-                raise
-
-            except Exception:
-                self.logger.exception("Journal reader failed")
-
-            finally:
-                if self._process is not None:
-                    if self._process.poll() is None:
-                        self._process.terminate()
-
-                    await asyncio.to_thread(self._process.wait)
-                    self._process.stdout.close()
-                    self._process = None
-
-            await asyncio.sleep(5)
+    def _register_event(
+        self,
+        type: JourmalMonitorBaseEventType,
+        callback: EventCallback,
+    ) -> None:
+        self.__event_handlers.setdefault(type, []).append(callback)
 
     async def _on_event(
         self,
-        type: str,
-        eventData: Dict[str, Any],
+        type: JourmalMonitorBaseEventType,
+        eventData: JourmalMonitorBaseEventDataType,
     ) -> None:
-        raise NotImplementedError
+        for callback in self.__event_handlers.get(type, []):
+            await callback(**eventData)
+
+    @abstractmethod
+    async def _on_message_event(
+        self,
+        message: str,
+        eventData: JourmalMonitorBaseEventDataType,
+    ) -> None:
+        pass
