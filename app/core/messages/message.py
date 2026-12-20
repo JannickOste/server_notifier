@@ -10,4 +10,4 @@ class Message:
     message_type: str
     html: str
     
-    type: Optional[MessageType]
+    type: Optional[MessageType] = None
