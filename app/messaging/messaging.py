@@ -5,7 +5,7 @@ from app.core.messages.message_store import MessageStore
 from app.messaging.discovery.message_dispatcher_discovery import MessageDispatcherDiscovery
 from app.messaging.models.base.message_dispatcher_base import MessageDispatcherBase
 
-class MessagingService(ModuleBase):
+class MessagingModule(ModuleBase):
     
     thread = None
     logger = logging.getLogger(__name__)
