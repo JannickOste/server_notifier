@@ -1,13 +1,13 @@
 
 from abc import abstractmethod
 from dataclasses import dataclass
-from typing import Literal, TypeAlias
+from typing import ClassVar, Literal, TypeAlias
 
 MessageDispatcherType: TypeAlias = Literal["mail", "chat", "webhook"]
 
 @dataclass(frozen=True)
 class MessageDispatcherBase:
-    type: MessageDispatcherType
+    type: ClassVar[MessageDispatcherType]
     
     @abstractmethod
     async def initialize(self) -> None:

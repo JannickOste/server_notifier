@@ -3,6 +3,7 @@ import logging
 from app.core.module.base.module_base import ModuleBase
 from app.core.messages.message_store import MessageStore
 from app.messaging.discovery.message_dispatcher_discovery import MessageDispatcherDiscovery
+from app.messaging.models.base.message_dispatcher_base import MessageDispatcherBase
 
 class MessagingService(ModuleBase):
     
@@ -17,7 +18,7 @@ class MessagingService(ModuleBase):
         dispatcher_classes = MessageDispatcherDiscovery.fetch_all()
         for dispatch_class in dispatcher_classes:
             try:
-                dispatcher = dispatch_class()
+                dispatcher: MessageDispatcherBase = dispatch_class()
                 await dispatcher.initialize()
                 
                 self.dispatchers.append(dispatcher)
