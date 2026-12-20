@@ -20,6 +20,13 @@ class DiscordMessageDispatcher(MessageDispatcherBase):
     
     async def initialize(self) -> None:
         env = Environment.load()
+        
+        if not env.discord_bot_token:
+            raise ValueError("No discord bot token found")
+        
+        if not env.discord_channel_id:
+            raise ValueError("No discord channel found")
+        
         credentials = DiscordCredentials(
             channel=env.discord_channel_id,
             token=env.discord_bot_token
