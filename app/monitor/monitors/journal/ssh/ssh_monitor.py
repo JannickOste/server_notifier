@@ -1,63 +1,109 @@
-
 import asyncio
-import re
+from dataclasses import dataclass
 import html
-from typing import Any, Dict, Optional
+import re
+from typing import Any, Dict, List, Optional, Pattern, Tuple
 
 from app.core.messages.message_store import MessageStore
 from app.core.messages.message import Message
-from app.monitor.models.monitor.base.journal_monitor_base import JournalMonitorBase
+from app.monitor.models.monitor.base.journal_monitor_base import EventCallback, JournalMonitorBase
+
+
+@dataclass(frozen=True)
+class SSHConnectionEventData:
+    method: str
+    username: str
+    ip: str
+    port: str
+    protocol: Optional[str] = None
+    key_type: Optional[str] = None
+    fingerprint: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class SSHDisconnectEventData:
+    ip: str
+    port: str
+    reason_code: str
+    reason: str
+
+
+@dataclass(frozen=True)
+class SSHConnectionClosedEventData:
+    username: str
+    ip: str
+    port: str
+    state: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class SSHSessionClosedEventData:
+    username: str
 
 
 class SSHMonitor(JournalMonitorBase):
-    def __init__(self):
+    __message_handlers: List[Tuple[re.Pattern, str, EventCallback]] = []
+    def __init__(self) -> None:
         super().__init__("sshd", "syslog")
 
-        self._message_handlers = [
-            (
-                re.compile(
-                    r"Accepted (?P<method>\S+) for "
-                    r"(?P<username>\S+) from "
-                    r"(?P<ip>[0-9a-fA-F:.]+) "
-                    r"port (?P<port>\d+)"
-                    r"(?: (?P<protocol>ssh\d+))?"
-                    r"(?:: (?P<key_type>\S+) (?P<fingerprint>\S+))?"
-                ),
-                self.__connection_event,
+        self.__register_message_handler(
+            re.compile(
+                r"Accepted (?P<method>\S+) for "
+                r"(?P<username>\S+) from "
+                r"(?P<ip>[0-9a-fA-F:.]+) "
+                r"port (?P<port>\d+)"
+                r"(?: (?P<protocol>ssh\d+))?"
+                r"(?:: (?P<key_type>\S+) (?P<fingerprint>\S+))?"
             ),
+            "connect",
+            self.__connection_event,
+        )
 
-            (
-                re.compile(
-                    r"Connection closed by "
-                    r"(?:(?:authenticating|invalid) user )?"
-                    r"(?P<username>\S+) "
-                    r"(?P<ip>[0-9a-fA-F:.]+) "
-                    r"port (?P<port>\d+)"
-                    r"(?: \[(?P<state>[^\]]+)\])?"
-                ),
-                self.__connection_closed_event,
+        self.__register_message_handler(
+            re.compile(
+                r"Connection closed by "
+                r"(?:(?:authenticating|invalid) user )?"
+                r"(?P<username>\S+) "
+                r"(?P<ip>[0-9a-fA-F:.]+) "
+                r"port (?P<port>\d+)"
+                r"(?: \[(?P<state>[^\]]+)\])?"
             ),
+            "connection_closed",
+            self.__connection_closed_event,
+        )
 
-            (
-                re.compile(
-                    r"pam_unix\(sshd:session\): "
-                    r"session closed for user (?P<username>\S+)"
-                ),
-                self.__session_closed_event,
+        self.__register_message_handler(
+            re.compile(
+                r"pam_unix\(sshd:session\): "
+                r"session closed for user (?P<username>\S+)"
             ),
+            "session_closed",
+            self.__session_closed_event,
+        )
 
-            (
-                re.compile(
-                    r"Received disconnect from "
-                    r"(?P<ip>[0-9a-fA-F:.]+) "
-                    r"port (?P<port>\d+):"
-                    r"(?P<reason_code>\d+): "
-                    r"(?P<reason>.*)"
-                ),
-                self.__disconnect_event,
+        self.__register_message_handler(
+            re.compile(
+                r"Received disconnect from "
+                r"(?P<ip>[0-9a-fA-F:.]+) "
+                r"port (?P<port>\d+):"
+                r"(?P<reason_code>\d+): "
+                r"(?P<reason>.*)"
             ),
-        ]
+            "disconnect",
+            self.__disconnect_event,
+        )
 
+        self._register_event("connect", self.__connection_event)
+        self._register_event("disconnect", self.__disconnect_event)
+        self._register_event(
+            "connection_closed",
+            self.__connection_closed_event,
+        )
+        self._register_event(
+            "session_closed",
+            self.__session_closed_event,
+        )
+        
     async def available(self) -> bool:
         process = await asyncio.create_subprocess_exec(
             "systemctl",
@@ -71,74 +117,90 @@ class SSHMonitor(JournalMonitorBase):
 
         stdout, _ = await process.communicate()
         return stdout.decode().strip() == "loaded"
-
+    
     async def _on_message_event(
         self,
         message: str,
-        eventData: Optional[Dict[str, Any]] = None,
+        eventData: Dict[str, Any],
     ) -> None:
-        self._logger.debug("SSH Message: %s", message)
-
-        for pattern, handler in self._message_handlers:
+        for pattern, event_type, callback in self.__message_handlers:
             match = pattern.search(message)
 
             if match:
-                await handler(**match.groupdict())
+                await self._on_event(
+                    event_type,
+                    {"data": match.groupdict()},
+                )
                 return
-
+            
+    def __register_message_handler(
+        self,
+        pattern: re.Pattern,
+        event_type: str,
+        callback: EventCallback,
+    ) -> None:
+        self.__message_handlers.append((pattern, event_type, callback))
+    
     async def __connection_event(
         self,
-        method: str,
-        username: str,
-        ip: str,
-        port: str,
-        protocol: str = None,
-        key_type: str = None,
-        fingerprint: str = None,
-    ):
-        MessageStore.queue(Message(
-            message_type="ssh.connection.accepted", 
-            html=(
-                "🟢 <b>SSH Connection Established</b>\n"
-                f"Method: <code>{html.escape(method)}</code>\n"
-                f"Source: <code>{html.escape(ip)}:"
-                f"{html.escape(port)}</code>"
-            )))
-                        
+        data: Dict[str, Any],
+    ) -> None:
+        event = SSHConnectionEventData(**data)
+
+        MessageStore.queue(
+            Message(
+                message_type="ssh.connection.accepted",
+                html=(
+                    "🟢 <b>SSH Connection Established</b>\n"
+                    f"Method: <code>{html.escape(event.method)}</code>\n"
+                    f"Source: <code>{html.escape(event.ip)}:"
+                    f"{html.escape(event.port)}</code>"
+                ),
+            )
+        )
 
     async def __connection_closed_event(
         self,
-        username: str,
-        ip: str,
-        port: str,
-        state: str = None,
-    ):
-        MessageStore.queue(Message(
-            message_type="ssh.connection.closed", 
-            html=(
-                "🔴 <b>SSH Connection closed</b>\n"
-                f"User: <code>{html.escape(username)}</code>\n"
-                f"Source: <code>{html.escape(ip)}</code>"
-            )))
+        data: Dict[str, Any],
+    ) -> None:
+        event = SSHConnectionClosedEventData(**data)
 
-    async def __session_closed_event(self, username: str):
+        MessageStore.queue(
+            Message(
+                message_type="ssh.connection.closed",
+                html=(
+                    "🔴 <b>SSH Connection closed</b>\n"
+                    f"User: <code>{html.escape(event.username)}</code>\n"
+                    f"Source: <code>{html.escape(event.ip)}:"
+                    f"{html.escape(event.port)}</code>"
+                ),
+            )
+        )
+
+    async def __session_closed_event(
+        self,
+        data: Dict[str, Any],
+    ) -> None:
+        event = SSHSessionClosedEventData(**data)
+
         self._logger.info(
             "SSH Session Closed: user=%s",
-            username,
+            event.username,
         )
 
     async def __disconnect_event(
         self,
-        ip: str,
-        port: str,
-        reason_code: str,
-        reason: str,
-    ):
-        MessageStore.queue(Message(
-            message_type="ssh.connection.disconnected", 
-            html=(
-                "🟡 <b>SSH Connection disconnected</b>\n"
-                f"IP: <code>{html.escape(ip)}</code>\n"
-                f"Reason: <code>{html.escape(reason)}</code>"
-            )))
-        
+        data: Dict[str, Any],
+    ) -> None:
+        event = SSHDisconnectEventData(**data)
+
+        MessageStore.queue(
+            Message(
+                message_type="ssh.connection.disconnected",
+                html=(
+                    "🟡 <b>SSH Connection disconnected</b>\n"
+                    f"IP: <code>{html.escape(event.ip)}</code>\n"
+                    f"Reason: <code>{html.escape(event.reason)}</code>"
+                ),
+            )
+        )
