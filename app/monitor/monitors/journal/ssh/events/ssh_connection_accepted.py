@@ -9,7 +9,7 @@ from typing import Optional, TypeAlias
 from app.core.config.system import System
 from app.core.messages.message_store import MessageStore
 from app.monitor.models.monitor.base.monitor_base import MonitorBaseEventDataType
-from app.monitor.monitors.journal.ssh.messages.connection_message import SSHConnectionMessage
+from app.monitor.monitors.journal.ssh.messages.ssh_connection_accepted_message import SSHConnectionMessage
 from app.monitor.monitors.journal.ssh.base.ssh_monitor_event_base import SSHMonitorEventBase
 from app.monitor.monitors.journal.ssh.ssh_monitor_event import SSH_MONITOR_EVENT
 
