@@ -2,12 +2,16 @@ import asyncio
 from dataclasses import dataclass
 import html
 import re
-from typing import Any, Dict, List, Optional, Pattern, Tuple
+from typing import Any, List, Optional, Pattern, Tuple
 
 from app.core.config.system import System
 from app.core.messages.message_store import MessageStore
 from app.core.messages.message import Message
-from app.monitor.models.monitor.base.journal_monitor_base import EventCallback, JournalMonitorBase
+from app.monitor.models.monitor.base.monitor_base import (
+    MonitorBaseEventCallback,
+    MonitorBaseEventDataType,
+)
+from app.monitor.models.monitor.base.journal_monitor_base import JournalMonitorBase
 
 
 @dataclass(frozen=True)
@@ -43,9 +47,13 @@ class SSHSessionClosedEventData:
 
 
 class SSHMonitor(JournalMonitorBase):
-    __message_handlers: List[Tuple[re.Pattern, str, EventCallback]] = []
+
     def __init__(self) -> None:
         super().__init__("sshd", "syslog")
+
+        self.__message_handlers: List[
+            Tuple[Pattern[str], str]
+        ] = []
 
         self.__register_message_handler(
             re.compile(
@@ -94,17 +102,6 @@ class SSHMonitor(JournalMonitorBase):
             self.__disconnect_event,
         )
 
-        self._register_event("connect", self.__connection_event)
-        self._register_event("disconnect", self.__disconnect_event)
-        self._register_event(
-            "connection_closed",
-            self.__connection_closed_event,
-        )
-        self._register_event(
-            "session_closed",
-            self.__session_closed_event,
-        )
-        
     async def available(self) -> bool:
         process = await asyncio.create_subprocess_exec(
             "systemctl",
@@ -118,33 +115,39 @@ class SSHMonitor(JournalMonitorBase):
 
         stdout, _ = await process.communicate()
         return stdout.decode().strip() == "loaded"
-    
+
     async def _on_message_event(
         self,
-        message: str,
-        eventData: Dict[str, Any],
+        event_data: MonitorBaseEventDataType,
     ) -> None:
-        for pattern, event_type, callback in self.__message_handlers:
+
+        message: Optional[str] = event_data.get("message")
+
+        if not isinstance(message, str):
+            return
+
+        for pattern, event_type in self.__message_handlers:
             match = pattern.search(message)
 
             if match:
                 await self._on_event(
                     event_type,
-                    {"data": match.groupdict()},
+                    match.groupdict(),
                 )
                 return
-            
+
     def __register_message_handler(
         self,
-        pattern: re.Pattern,
+        pattern: Pattern[str],
         event_type: str,
-        callback: EventCallback,
+        callback: MonitorBaseEventCallback,
     ) -> None:
-        self.__message_handlers.append((pattern, event_type, callback))
-    
+        self.__message_handlers.append((pattern, event_type))
+        self._register_event(event_type, callback)
+
     async def __connection_event(
         self,
-        data: Dict[str, Any],
+        data: MonitorBaseEventDataType,
     ) -> None:
         event = SSHConnectionEventData(**data)
 
@@ -163,7 +166,7 @@ class SSHMonitor(JournalMonitorBase):
 
     async def __connection_closed_event(
         self,
-        data: Dict[str, Any],
+        data: MonitorBaseEventDataType,
     ) -> None:
         event = SSHConnectionClosedEventData(**data)
 
@@ -182,7 +185,7 @@ class SSHMonitor(JournalMonitorBase):
 
     async def __session_closed_event(
         self,
-        data: Dict[str, Any],
+        data: MonitorBaseEventDataType,
     ) -> None:
         event = SSHSessionClosedEventData(**data)
 
@@ -193,7 +196,7 @@ class SSHMonitor(JournalMonitorBase):
 
     async def __disconnect_event(
         self,
-        data: Dict[str, Any],
+        data: MonitorBaseEventDataType,
     ) -> None:
         event = SSHDisconnectEventData(**data)
 
@@ -202,7 +205,7 @@ class SSHMonitor(JournalMonitorBase):
                 message_type="ssh.connection.disconnected",
                 html=(
                     "🟡 <b>SSH Connection disconnected</b>\n"
-                    f"Hostname: <code>{html.escape(System.hostname())}</code>"
+                    f"Hostname: <code>{html.escape(System.hostname())}</code>\n"
                     f"IP: <code>{html.escape(event.ip)}</code>\n"
                     f"Reason: <code>{html.escape(event.reason)}</code>"
                 ),

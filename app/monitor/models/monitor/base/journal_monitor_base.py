@@ -1,24 +1,23 @@
-
 from abc import ABC, abstractmethod
 import asyncio
 import json
 import logging
-import subprocess
-from typing import Any, Awaitable, Callable, Dict, List, Literal, Optional, Union
+from typing import Literal, Optional, TypeAlias
 
-from app.monitor.models.monitor.base.monitor_base import MonitorBase
+from app.monitor.models.monitor.base.monitor_base import (
+    MonitorBase,
+    MonitorBaseEventDataType,
+)
 
-ReaderType = Literal["syslog", "systemd"]
-EventCallback = Callable[..., Awaitable[None]]
+ReaderType: TypeAlias = Literal["syslog", "systemd"]
 
-JourmalMonitorBaseEventType = Union[Literal["message"], str]
-JourmalMonitorBaseEventDataType = Dict[str, Any]
+JournalMonitorBaseEventType: TypeAlias = str
+
 
 class JournalMonitorBase(MonitorBase, ABC):
-    _logger: logging.Logger = logging.getLogger(__name__)
-    __process: Optional[asyncio.subprocess.Process] = None
-    __event_handlers: Dict[str, List[EventCallback]] = {}
-    
+
+    _logger = logging.getLogger(__name__)
+
     def __init__(
         self,
         journal_target: str,
@@ -28,6 +27,7 @@ class JournalMonitorBase(MonitorBase, ABC):
 
         self._journal_target = journal_target
         self._reader_type = reader_type
+        self.__process: Optional[asyncio.subprocess.Process] = None
 
         self._register_event("message", self._on_message_event)
 
@@ -38,11 +38,17 @@ class JournalMonitorBase(MonitorBase, ABC):
                 await self.__read_lines()
 
             except asyncio.CancelledError:
-                self._logger.info(f"Journal reader ({self.__name__}) cancelled")
+                self._logger.info(
+                    "Journal reader (%s) cancelled",
+                    self._journal_target,
+                )
                 raise
 
             except Exception:
-                self._logger.exception(f"Journal reader ({self.__name__}) failed")
+                self._logger.exception(
+                    "Journal reader (%s) failed",
+                    self._journal_target,
+                )
 
             finally:
                 await self.__stop_reader()
@@ -92,7 +98,7 @@ class JournalMonitorBase(MonitorBase, ABC):
 
     async def __process_entry(self, line: bytes) -> None:
         try:
-            entry: Dict[str, Any] = json.loads(line)
+            entry: MonitorBaseEventDataType = json.loads(line)
 
             message = entry.get("MESSAGE", "")
 
@@ -130,25 +136,9 @@ class JournalMonitorBase(MonitorBase, ABC):
                 process.kill()
                 await process.wait()
 
-    def _register_event(
-        self,
-        type: JourmalMonitorBaseEventType,
-        callback: EventCallback,
-    ) -> None:
-        self.__event_handlers.setdefault(type, []).append(callback)
-
-    async def _on_event(
-        self,
-        type: JourmalMonitorBaseEventType,
-        eventData: JourmalMonitorBaseEventDataType,
-    ) -> None:
-        for callback in self.__event_handlers.get(type, []):
-            await callback(**eventData)
-
     @abstractmethod
     async def _on_message_event(
         self,
-        message: str,
-        eventData: JourmalMonitorBaseEventDataType,
+        event_data: MonitorBaseEventDataType,
     ) -> None:
-        pass
+        raise NotImplementedError

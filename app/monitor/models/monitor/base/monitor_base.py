@@ -1,15 +1,41 @@
-from typing import Any, Dict
-from abc import abstractmethod, ABC
+from abc import ABC, abstractmethod
+from collections.abc import Awaitable, Callable
+from typing import Any, Dict, TypeAlias
+
+MonitorBaseEventDataType: TypeAlias = Dict[str, Any]
+
+MonitorBaseEventCallback: TypeAlias = Callable[
+    [MonitorBaseEventDataType],
+    Awaitable[None],
+]
+
 
 class MonitorBase(ABC):
-    @abstractmethod
-    async def _on_event(self, type: str, eventData: Dict[str, Any]) -> None:
-        raise NotImplementedError("Subclasses must implement the _on_event method.")
+
+    def __init__(self) -> None:
+        self.__event_handlers: dict[
+            str, list[MonitorBaseEventCallback]
+        ] = {}
+
+    async def _on_event(
+        self,
+        event_type: str,
+        event_data: MonitorBaseEventDataType,
+    ) -> None:
+        for callback in self.__event_handlers.get(event_type, []):
+            await callback(event_data)
+
+    def _register_event(
+        self,
+        event_type: str,
+        callback: MonitorBaseEventCallback,
+    ) -> None:
+        self.__event_handlers.setdefault(event_type, []).append(callback)
 
     @abstractmethod
     async def monitor(self) -> None:
-        raise NotImplementedError("Subclasses must implement the monitor method.")
+        raise NotImplementedError
 
     @abstractmethod
     async def available(self) -> bool:
-        raise NotImplementedError("Subclasses must implement the available method.")
+        raise NotImplementedError
