@@ -4,9 +4,7 @@ import html
 from app.core.messages.message import Message
 
 
-class SSHConnectionClosedMessage(Message):
-    message_type: str = "ssh.connection.closed"  
-    
+class SSHConnectionClosedMessage(Message):    
     @staticmethod
     def create(
         hostname: str,

@@ -1,16 +1,10 @@
-from abc import ABC, abstractmethod
-from re import Pattern
-from typing import Any, ClassVar, Dict, TypeAlias, Union,  Awaitable, Callable
 
-from app.monitor.models.monitor.base.monitor_base import MonitorBaseEventDataType
 
-class SSHMonitorEvent(ABC):
-    pattern: Pattern[str];
-    name: str
+from enum import Enum
+
+class SSH_MONITOR_EVENT(Enum):
+    connection_accepted = "ssh.connection.accepted"
+    connection_disconnected = "ssh.connection.disconnected"
+    connection_closed = "ssh.connection.closed"
+    session_closed = "ssh.session.closed"
     
-    def isEventMessage(self, message: str) -> bool:
-        return self.pattern.search(message) is not None
-            
-    @abstractmethod 
-    async def invoke(self, data: MonitorBaseEventDataType) -> None:
-        raise NotImplementedError()

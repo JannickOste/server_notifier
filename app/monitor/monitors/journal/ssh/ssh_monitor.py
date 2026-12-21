@@ -1,38 +1,29 @@
 import asyncio
 from dataclasses import dataclass
-import html
-import re
-from typing import Any, List, Optional, Pattern, Tuple
-
-from app.core.config.system import System
-from app.core.messages.message_store import MessageStore
-from app.core.messages.message import Message
 from app.core.utils.assembly import Assembly, AssemblyLoadOptions
 from app.monitor.models.monitor.base.monitor_base import (
-    MonitorBaseEventCallback,
-    MonitorBaseEventDataType,
+    MonitorBaseEventDataType
 )
 from app.monitor.models.monitor.base.journal_monitor_base import JournalMonitorBase
-from .ssh_monitor_event import SSHMonitorEvent
+from app.monitor.monitors.journal.ssh.ssh_monitor_event_matcher import SSHMonitorEventMatcher
+from .base.ssh_monitor_event_base import SSHMonitorEventBase
 import app.monitor.monitors.journal.ssh.events as ssh_monitor_event_assembly
 
 class SSHMonitor(JournalMonitorBase):
-    __event_parsers = []
     def __init__(self) -> None:
         super().__init__("sshd", "syslog")
         event_types = Assembly.load(
             assembly=ssh_monitor_event_assembly,
             options=AssemblyLoadOptions(
-                subclass=SSHMonitorEvent
+                subclass=SSHMonitorEventBase
             )
         )
         
         for event_type in event_types:
             try:
-                instance: SSHMonitorEvent = event_type.__call__()
+                instance: SSHMonitorEventBase = event_type.__call__()
                 
                 self._register_event(instance.name, instance.invoke)
-                self.__event_parsers.append(instance)
             except Exception as e :
                 self._logger.error(f"Failed to register event '%s': %s", event_type.__name__, e)
             
@@ -56,14 +47,18 @@ class SSHMonitor(JournalMonitorBase):
         event_data: MonitorBaseEventDataType,
     ) -> None:
 
-        message: Optional[str] = event_data.get("message")
+        message = event_data.get("message")
 
         if not isinstance(message, str):
             return
-        
-        for parser in self.__event_parsers:
-            if parser.isEventMessage(message):
-                await self._on_event(
-                    parser.name,
-                    {"message": message}
-                )
+
+        result = SSHMonitorEventMatcher.match(message)
+        if result is None:
+            return
+
+        event, params = result
+        self._logger.debug("'%s' invoking event '%s'", self.__class__.__name__, event.value)
+        await self._on_event(
+            event_type=event.value,
+            event_data=params
+        )

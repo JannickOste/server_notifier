@@ -10,44 +10,37 @@ from app.core.config.system import System
 from app.core.messages.message_store import MessageStore
 from app.monitor.models.monitor.base.monitor_base import MonitorBaseEventDataType
 from app.monitor.monitors.journal.ssh.messages.connection_message import SSHConnectionMessage
-from app.monitor.monitors.journal.ssh.ssh_monitor_event import SSHMonitorEvent
+from app.monitor.monitors.journal.ssh.base.ssh_monitor_event_base import SSHMonitorEventBase
+from app.monitor.monitors.journal.ssh.ssh_monitor_event import SSH_MONITOR_EVENT
 
 
-class SSHConnectionAcceptedEvent(SSHMonitorEvent):
-    name = "ssh.connection.accepted"  
-    pattern = re.compile(
-                r"Accepted (?P<method>\S+) for "
-                r"(?P<username>\S+) from "
-                r"(?P<ip>[0-9a-fA-F:.]+) "
-                r"port (?P<port>\d+)"
-                r"(?: (?P<protocol>ssh\d+))?"
-                r"(?:: (?P<key_type>\S+) (?P<fingerprint>\S+))?"
-            )
-    
-    timestamp = datetime.date.today()
+class SSHConnectionAcceptedEvent(SSHMonitorEventBase):
+    name = SSH_MONITOR_EVENT.connection_accepted.value;
     __logger = logging.getLogger(__name__)
+    
+    @dataclass(frozen=True)
+    class SSHConnectionAcceptedEventParams:
+        method: str
+        username: str 
+        ip: str 
+        port: str
+        protocol: Optional[str]
+        key_type: Optional[str]
+        fingerprint: Optional[str]
     
     async def invoke(
         self, 
         data: MonitorBaseEventDataType
     ):
-        match = self.pattern.search(
-            data.get("message", "")
-        )
-        
-        if not match:
-            self.__logger.warning(f"SSH Connection accepted called with invalid message data, ignoring message...")
-            return 
-        
-        params = match.groupdict()
-        self.__logger.info(f"SSH Connection accepted for user '{params.get('username')}' from '{params.get('ip')}:{params.get('port')}'")
+        params = self.SSHConnectionAcceptedEventParams(**data)
+        self.__logger.info(f"SSH Connection accepted for user '{params.method}' from '{params.ip}:{params.port}'")
         
         MessageStore.queue(
             SSHConnectionMessage.create(
                 hostname=System.hostname(),
-                method=params.get("method", "unkown"),
-                source=params.get("ip", "unkown"),
-                port=params.get("port", "unkown")
+                method=params.method,
+                source=params.ip,
+                port=params.port
             )
         );
         
